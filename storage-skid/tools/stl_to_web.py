@@ -8,8 +8,10 @@ What it does:
   2. Splits the mesh into its separate parts (connected pieces).
   3. Simplifies each part on its own, so small fasteners are reduced hard while
      large, detailed parts (grilles, the fan unit) keep their shape.
-  4. Writes positions as 16-bit values inside the model's bounding box and indices as
-     16-bit values per chunk, then base64-encodes it into JSON (a file type every host serves).
+  4. Separates the side door panels (with their fasteners) on both long sides, so the page
+     can open them to show the module bays.
+  5. Writes positions as 16-bit values inside each part's bounding box and indices as
+     16-bit values per chunk, then base64-encodes the parts into JSON (a file type every host serves).
 
 With --html, it also updates the EXPECTED file size the page uses for its loading bar.
 It prints the model's bounding box so you can update the dimensions on the page if a new
@@ -29,6 +31,9 @@ from scipy.sparse.csgraph import connected_components
 # surface. Large detailed parts (> BIG_AREA m2 and > BIG_TRIS triangles) keep BIG_SHARE.
 FLOOR, SHARE, AREA_DENSITY = 80, 0.08, 5000
 BIG_AREA, BIG_TRIS, BIG_SHARE = 0.5, 10000, 0.5
+# Door panels: parts whose depth range sits within DOOR_BAND mm of either long side
+# (the Z extremes of the model) and that start above DOOR_MIN_Y (so the base frame stays put).
+DOOR_BAND, DOOR_MIN_Y = 150, 150
 
 
 def read_stl(path):
@@ -46,18 +51,33 @@ def read_stl(path):
     return verts.astype(np.float32), faces[ok].astype(np.int64), n
 
 
-def simplify_by_part(V, F):
+def split_parts(V, F):
+    """Label connected parts and sort them into body, doorsA (+Z side) and doorsB (-Z side)."""
     n = len(V)
     rows = np.concatenate([F[:, 0], F[:, 1]])
     cols = np.concatenate([F[:, 1], F[:, 2]])
     graph = coo_matrix((np.ones(len(rows), dtype=np.int8), (rows, cols)), shape=(n, n))
     k, label = connected_components(graph, directed=False)
     flab = label[F[:, 0]]
+    tv = V[F]
+    lo = np.full((k, 3), np.inf)
+    hi = np.full((k, 3), -np.inf)
+    for a in range(3):
+        np.minimum.at(lo[:, a], flab, tv[:, :, a].min(1))
+        np.maximum.at(hi[:, a], flab, tv[:, :, a].max(1))
+    zmin, zmax = V[:, 2].min(), V[:, 2].max()
+    group = np.zeros(k, np.int8)  # 0 body, 1 doorsA, 2 doorsB
+    group[(lo[:, 2] >= zmax - DOOR_BAND) & (lo[:, 1] >= DOOR_MIN_Y)] = 1
+    group[(hi[:, 2] <= zmin + DOOR_BAND) & (lo[:, 1] >= DOOR_MIN_Y)] = 2
+    return k, flab, group
+
+
+def simplify_by_part(V, F, flab, comps):
     order = np.argsort(flab, kind="stable")
     Fs, fls = F[order], flab[order]
-    starts = np.searchsorted(fls, np.arange(k + 1))
+    starts = np.searchsorted(fls, np.arange(flab.max() + 2))
     outV, outF, base = [], [], 0
-    for c in range(k):
+    for c in comps:
         f = Fs[starts[c]:starts[c + 1]]
         if len(f) == 0:
             continue
@@ -77,7 +97,7 @@ def simplify_by_part(V, F):
         outV.append(v2.astype(np.float32))
         outF.append(f2.astype(np.int64) + base)
         base += len(v2)
-    return np.concatenate(outV), np.concatenate(outF), k
+    return np.concatenate(outV), np.concatenate(outF)
 
 
 def pack(v, f):
@@ -118,13 +138,19 @@ def main():
     V, F, n_in = read_stl(a.stl)
     size = V.max(0) - V.min(0)
     print(f"Read {n_in:,} triangles; bounding box X {size[0]:.1f} x Y {size[1]:.1f} x Z {size[2]:.1f} (STL units)")
-    V2, F2, parts = simplify_by_part(V, F)
-    blob, nv, nt = pack(V2, F2)
+    k, flab, group = split_parts(V, F)
+    out = {}
+    for gi, name in enumerate(["body", "doorsA", "doorsB"]):
+        comps = np.where(group == gi)[0]
+        V2, F2 = simplify_by_part(V, F, flab, comps)
+        blob, nv, nt = pack(V2, F2)
+        out[name] = base64.b64encode(blob).decode()
+        print(f"  {name}: {len(comps):,} parts -> {nt:,} triangles, {nv:,} vertices")
     note = os.path.splitext(os.path.basename(a.stl))[0] + ", simplified for web"
     with open(a.out, "w") as fh:
-        json.dump({"format": "SKD2", "note": note, "b64": base64.b64encode(blob).decode()}, fh)
+        json.dump({"format": "SKD3", "note": note, "parts": out}, fh)
     out_size = os.path.getsize(a.out)
-    print(f"{parts:,} parts -> {nt:,} triangles, {nv:,} vertices; wrote {a.out} ({out_size:,} bytes) in {time.time() - t:.0f}s")
+    print(f"{k:,} parts in total; wrote {a.out} ({out_size:,} bytes) in {time.time() - t:.0f}s")
 
     if a.html:
         page = open(a.html).read()
