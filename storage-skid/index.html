@@ -188,9 +188,9 @@ footer ul{margin:0;padding:0;list-style:none;display:grid;gap:4px}
       <button type="button" class="cta-load" id="loadCta">Load modules into the skid</button>
     </div>
     <dl class="facts">
-      <div><dt>Length</dt><dd>3,866.5 <small>mm</small></dd></div>
-      <div><dt>Width</dt><dd>2,469 <small>mm</small></dd></div>
-      <div><dt>Height</dt><dd>2,243 <small>mm</small></dd></div>
+      <div><dt>Length</dt><dd>386.65 <small>cm</small></dd></div>
+      <div><dt>Width</dt><dd>246.9 <small>cm</small></dd></div>
+      <div><dt>Height</dt><dd>224.3 <small>cm</small></dd></div>
       <div><dt>CAD part</dt><dd>0900-00046 <small>rev 1</small></dd></div>
     </dl>
   </div>
@@ -339,6 +339,7 @@ const V=[
  {n:'3THREE',h:'Nano',c:'3C',kwh:3.3,kt:'3.3',eff:'95.4%',dmm:'488.5 × 745.1 × 168',din:'19.23 × 29.33 × 6.61',tw:'79.29 kg (174.83 lbs)',cw:'10.2 kg (22.49 lbs)',mw:69.09,mwt:'69.09 kg (152.15 lbs)',cyc:'50×',war:'12 years'},
  {n:'5ZERO',h:'Nano',c:'2C',kwh:5,kt:'5.0',eff:'95.9%',dmm:'488.5 × 745.1 × 246',din:'19.23 × 29.34 × 9.69',tw:'111.2 kg (245.15 lbs)',cw:'14.2 kg (31.31 lbs)',mw:97,mwt:'97 kg (213.85 lbs)',cyc:'20×',war:'12 years'}];
 V.forEach(v=>{const p=v.dmm.split('×').map(parseFloat);v.md=p[1];v.mh=p[2]});
+const cm=s=>s.split('×').map(x=>+(parseFloat(x)/10).toFixed(2)).join(' × ');
 const same=v=>[v,v,v];
 const ROWS=[
  ['General'],
@@ -346,7 +347,7 @@ const ROWS=[
  ['Max string charging voltage (16 modules)',same('857.6 V')],['Max continuous current',same('200 A')],
  ['End of discharge voltage, 2C × 16',same('704 V')],['End of discharge voltage, 5C × 16',same('640 V')],['Max modules per string',same('16')],
  ['Specifications'],
- ['Dimensions W × D × H (mm)',V.map(v=>v.dmm)],['Dimensions W × D × H (in)',V.map(v=>v.din)],
+ ['Dimensions W × D × H (cm)',V.map(v=>cm(v.dmm))],['Dimensions W × D × H (in)',V.map(v=>v.din)],
  ['Total weight',V.map(v=>v.tw)],['Crate weight',V.map(v=>v.cw)],['Module weight',V.map(v=>v.mwt)],
  ['Humidity',same('Non-condensing')],['Protection rating',same('IP20')],['Cycle life vs Li-ion',V.map(v=>v.cyc)],
  ['Warranty',V.map(v=>v.war)],['Scalability',same('Yes')],['Application',same('On grid / UPS')]];
@@ -385,8 +386,8 @@ const FAM=[
 $('#fam').innerHTML=FAM.map((f,i)=>`<article class="${i===5?'me':''}"><h3>${f[0]}</h3><div class="cls">${f[1]}</div><p>${f[2]}</p><p class="use">${f[3]}</p></article>`).join('');
 const LV=[
  ['Capacity',['3.3 kWh / 67 Ah','4.95 kWh / 100 Ah','6.6 kWh / 134 Ah']],['Module weight',['71.4 kg','97 kg','129.8 kg']],['Crate weight',['11.8 kg','14.2 kg','15.8 kg']],
- ['Summit size L × W × H (mm)',['580 × 632 × 170','580 × 632 × 245','580 × 632 × 320']],['Summit stackable',['6 units','4 units','3 units']],
- ['Alpine size L × W × H (mm)',['352 × 588 × 320','352 × 588 × 470','352 × 588 × 620']],
+ ['Summit size L × W × H (cm)',['580 × 632 × 170','580 × 632 × 245','580 × 632 × 320'].map(cm)],['Summit stackable',['6 units','4 units','3 units']],
+ ['Alpine size L × W × H (cm)',['352 × 588 × 320','352 × 588 × 470','352 × 588 × 620'].map(cm)],
  ['Rated charge voltage',same('53.6 V')],['Max surge voltage',same('54.0 V')],['Recommended discharge voltage',same('46.0 V')],['Rated discharge voltage',same('45.5 V')],
  ['Max continuous current',['100 A','200 A','200 A']],['Max peak current',['125 A','250 A','250 A']],['Max charge/discharge rate',['1.5C','2C','1.5C']],
  ['Current safety',same('SSR + thermal DC breaker')]];
@@ -435,7 +436,7 @@ function addDims(){
  seg([xe,0,-W/2],[xe,0,W/2]);seg([xe-t,0,-W/2],[xe+t,0,-W/2]);seg([xe-t,0,W/2],[xe+t,0,W/2]);
  seg([xe,0,zf],[xe,H,zf]);seg([xe-t,H,zf],[xe+t,H,zf]);
  scene.add(dimGroup);
- [[[0,0,zf],'3,866.5 mm'],[[xe,0,0],'2,469 mm'],[[xe,H/2,zf],'2,243 mm']].forEach(([p,t])=>{const el=document.createElement('div');el.className='dim';el.textContent=t;lab.appendChild(el);labels.push({p:new THREE.Vector3(...p),el})});
+ [[[0,0,zf],'386.65 cm'],[[xe,0,0],'246.9 cm'],[[xe,H/2,zf],'224.3 cm']].forEach(([p,t])=>{const el=document.createElement('div');el.className='dim';el.textContent=t;lab.appendChild(el);labels.push({p:new THREE.Vector3(...p),el})});
 }
 
 /* ---------- Modules: Aeris and REINA, drawn after the Aeris product photo ---------- */
